@@ -4,7 +4,7 @@ export { THREE };
 export const U = { // 함께 쓰는 값. 한 번 바꾸면 모든 재질이 바뀐다
   uSun: { value: new THREE.Vector3(0, .2, -1) }, uSunCol: { value: new THREE.Color() }, uZen: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() }, uShade: { value: new THREE.Color() },
   uEye: { value: new THREE.Vector3() }, uTime: { value: 0 }, uCloudY: { value: -1000 }, uFoot: { value: new THREE.Vector3() }, uLamp: { value: new THREE.Vector4() },
-  tH: { value: null }, tW: { value: null }, tN: { value: null }, tS: { value: null }, tState: { value: null }, tGap: { value: null }, tTrack: { value: null }, tM: { value: null }, tShadow: { value: null }, uShadow: { value: new THREE.Matrix4() }, uShadowOn: { value: 1 }, uGaps: { value: 0 }, uElev: { value: .1 }, uFine: { value: 1 }, uBreak: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, -1, 0)) },
+  tH: { value: null }, tW: { value: null }, tN: { value: null }, tS: { value: null }, tState: { value: null }, tGap: { value: null }, tTrack: { value: null }, tM: { value: null }, tShadow: { value: null }, uShadow: { value: new THREE.Matrix4() }, uShadowOn: { value: 1 }, uGaps: { value: 0 }, uElev: { value: .1 }, uFine: { value: 1 }, uFootAir: { value: 0 }, uBreak: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, -1, 0)) },
 };
 export const LIGHT = /* glsl */`
 uniform vec3 uSun, uSunCol, uZen, uHor, uGlow, uShade, uEye, uFoot; uniform vec4 uLamp; uniform float uTime, uCloudY, uElev; uniform sampler2D tM;
@@ -30,7 +30,7 @@ vec3 crack(vec2 p){ vec3 r=vec3(0.,0.,99.); for(int i=0;i<uGaps;i++){ vec4 g=tex
 /** 여럿이 쓰는 그늘: 산등성이가 만드는 그늘과 가까운 것의 그림자 */
 export const SHADE = /* glsl */`
 uniform highp sampler2D tShadow; uniform mat4 uShadow; uniform float uShadowOn;
-float shadeAt(vec3 p){ if(uShadowOn<.5) return 1.; vec4 q=uShadow*vec4(p,1.); vec3 c=q.xyz/q.w*.5+.5; if(any(lessThan(c,vec3(.002)))||any(greaterThan(c,vec3(.998)))) return 1.; float s=0.; float r=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5)*6.283; mat2 m=mat2(cos(r),-sin(r),sin(r),cos(r)); for(int i=0;i<5;i++){ vec2 o=i==0?vec2(0.):i==1?vec2(1.,.2):i==2?vec2(-.3,1.):i==3?vec2(-1.,-.4):vec2(.4,-1.); s+=step(c.z-.0016,texture2D(tShadow,c.xy+m*o*vec2(.00055,.0009)).r); } vec2 e=min(c.xy,1.-c.xy); return mix(1.,s/5.,smoothstep(0.,.06,min(e.x,e.y))); }
+float shadeAt(vec3 p, float bias){ if(uShadowOn<.5) return 1.; vec4 q=uShadow*vec4(p,1.); vec3 c=q.xyz/q.w*.5+.5; if(any(lessThan(c,vec3(.002)))||any(greaterThan(c,vec3(.998)))) return 1.; float s=0.; float r=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5)*6.283; mat2 m=mat2(cos(r),-sin(r),sin(r),cos(r)); for(int i=0;i<5;i++){ vec2 o=i==0?vec2(0.):i==1?vec2(1.,.2):i==2?vec2(-.3,1.):i==3?vec2(-1.,-.4):vec2(.4,-1.); s+=step(c.z-bias,texture2D(tShadow,c.xy+m*o*vec2(.00055,.0009)).r); } vec2 e=min(c.xy,1.-c.xy); return mix(1.,s/5.,smoothstep(0.,.06,min(e.x,e.y))); }
 `;
 /** 만든 재질에 함께 쓰는 값을 잇는다 */
 export function mat(o) { const m = new THREE.ShaderMaterial({ ...o, uniforms: { ...U, ...(o.uniforms ?? {}) } }); return m; }

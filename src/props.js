@@ -5,7 +5,8 @@ import { crackZ, gridAt, random, slabThick } from "./rules.js";
 export const PAINT = /* glsl */`
 varying vec3 vP,vN,vC; varying float vSun,vA;
 ${SHADE}
-void main(){ vec3 N=normalize(vN); vec3 V=normalize(uEye-vP); if(dot(N,V)<0.&&vA<0.) N=-N; float nl=dot(N,uSun), sh=vSun*shadeAt(vP+N*.05+uSun*.12); float w=max((nl+.12)/1.12,0.);
+void main(){ if(vA>-.2){ float near=length(uEye-vP); if(near<11.&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>smoothstep(3.5,11.,near)) discard; } // 카메라 앞을 막는 나무는 비켜 준다
+  vec3 N=normalize(vN); vec3 V=normalize(uEye-vP); if(dot(N,V)<0.&&vA<0.) N=-N; float nl=dot(N,uSun), sh=vSun*shadeAt(vP+N*.05+uSun*.12,.0009); float w=max((nl+.12)/1.12,0.);
   vec3 c=vC*(uShade*(.95+.30*N.y)+uSunCol*(w*sh*1.15+.20*vSun*(1.-.6*N.y))); float rim=pow(1.-max(dot(N,V),0.),3.)*max(dot(-V,uSun),0.); float hero=step(.3,-vA)*step(-.7,vA); float edge=pow(1.-max(dot(N,V),0.),2.2)*(.45+.55*max(dot(-V,uSun),0.)); c+=uSunCol*rim*sh*.55*(vC+.14)+hero*(uSunCol*edge*vSun*(vC*1.3+.22)+vC*uSunCol*.16); c+=vC*vec3(1.,.6,.25)*max(vA,0.)*6.; float ll=length(uLamp.xyz-vP); c+=vC*vec3(1.,.62,.28)*uLamp.w*1.4/(1.+ll*ll*.02)*step(vA,.0); gl_FragColor=vec4(air(c,vP),1.); }`;
 export const VARY = `varying vec3 vP,vN,vC; varying float vSun,vA; uniform sampler2D tN; float hill(vec3 p){ vec2 q=(vec2(p.x+160.,-p.z+160.)/1.25+.5)/vec2(257.,2177.); if(q.x<0.||q.x>1.) return 1.; return smoothstep(-.012,.03,uElev-textureLod(tN,q,0.).b); }\n`;
 const BLACK = `void main(){ gl_FragColor=vec4(1.); }`;
@@ -30,9 +31,9 @@ function boulder() { const g = new THREE.IcosahedronGeometry(1, 3), p = g.attrib
 
 export function makeProps(scene, dark, low) {
   const inst = (g, name, n, size = 4) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * size), size); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(name, a); return a; };
-  const tg = spruce(low), ta = inst(tg, "at", 900), tb = inst(tg, "more", 900); tg.instanceCount = 0;
-  solid(tg, `attribute vec4 at,more; attribute vec3 tint; void main(){ float H=at.w; vec3 p=position*vec3(H*(.9+more.w*.35),H,H*(.9+more.w*.35)); float ca=cos(more.z),sa=sin(more.z); p.xz=mat2(ca,-sa,sa,ca)*p.xz; vec3 n=normal; n.xz=mat2(ca,-sa,sa,ca)*n.xz; p.xz+=vec2(sin(uTime*1.3+at.x),cos(uTime*1.1+at.z))*.012*p.y*p.y/H;
-    float age=uTime-more.x; if(more.x>0.){ float k=clamp(age/.75,0.,1.); float an=k*k*1.45+.05*sin(age*14.)*exp(-age*3.)*step(.75,age); vec3 f=vec3(sin(more.y),0.,-cos(more.y)); float s=sin(an),c=cos(an); float d=dot(p,f); vec3 side=p-f*d; p=f*(d*c+p.y*s)+vec3(side.x,p.y*c-d*s,side.z); float dn=dot(n,f); vec3 ns=n-f*dn; n=f*(dn*c+n.y*s)+vec3(ns.x,n.y*c-dn*s,ns.z); p.y+=.25*k; }
+  const tg = spruce(low), ta = inst(tg, "at", 900), tb = inst(tg, "more", 900), td = inst(tg, "drift", 900, 2); tg.instanceCount = 0;
+  solid(tg, `attribute vec4 at,more; attribute vec2 drift; attribute vec3 tint; void main(){ float H=at.w; vec3 p=position*vec3(H*(.9+more.w*.35),H,H*(.9+more.w*.35)); float ca=cos(more.z),sa=sin(more.z); p.xz=mat2(ca,-sa,sa,ca)*p.xz; vec3 n=normal; n.xz=mat2(ca,-sa,sa,ca)*n.xz; p.xz+=vec2(sin(uTime*1.3+at.x),cos(uTime*1.1+at.z))*.012*p.y*p.y/H;
+    float age=uTime-more.x; if(more.x>0.){ float k=clamp(age/.62,0.,1.); float an=k*k*1.42+.05*sin(age*14.)*exp(-age*3.)*step(.75,age); vec3 f=vec3(sin(more.y),0.,-cos(more.y)); float s=sin(an),c=cos(an); float d=dot(p,f); vec3 side=p-f*d; p=f*(d*c+p.y*s)+vec3(side.x,p.y*c-d*s,side.z); float dn=dot(n,f); vec3 ns=n-f*dn; n=f*(dn*c+n.y*s)+vec3(ns.x,n.y*c-dn*s,ns.z); float go=1.-exp(-max(age-.35,0.)*.75); float roll=go*drift.x*.10*sign(sin(at.x*9.)); p.xz+=vec2(-f.z,f.x)*sin(roll)*p.y*.6; p+=f*drift.x*go; p.y+=drift.y*go+(.35+.7*sin(min(age*2.4,3.14))*exp(-age*.5))*k; }
     vP=p+at.xyz; vN=n; vC=tint*(more.x>0.?vec3(1.):vec3(1.)); vA=0.; vSun=hill(at.xyz); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`, { scene, dark, side: THREE.DoubleSide });
   const rg = boulder(), ra = inst(rg, "at", 200), rb = inst(rg, "more", 200); rg.instanceCount = 0;
   solid(rg, `attribute vec4 at,more; void main(){ vec3 p=position*at.w*vec3(1.15,.95,1.); float ca=cos(more.x),sa=sin(more.x); p.xz=mat2(ca,-sa,sa,ca)*p.xz; vec3 n=normal; n.xz=mat2(ca,-sa,sa,ca)*n.xz; vP=p+at.xyz; vN=n; vec4 t=textureLod(tM,vP.xz/5.+vP.y/7.,0.); float s=smoothstep(.42,.62,n.y+(t.b-.5)*.5); vC=mix(vec3(.075,.085,.105)*(.6+t.b*.9),vec3(.84,.89,.95),s); vP.y+=s*.08*at.w; vA=0.; vSun=hill(at.xyz); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`, { scene, dark });
@@ -60,8 +61,9 @@ export function makeProps(scene, dark, low) {
     },
     /** 이미 가 있는 금은 한쪽에서 3분의 1쯤. 그으면 내 쪽에서 양옆으로 번진다 */
     cracks() { M.slabs.forEach((b, i) => cuts.value[i].set(b.gone ? -1 : Math.min(1, b.cut), -.18, b.side, b.touchU ?? 9)); },
+    warm() { return () => { path.visible = false; }; }, hold() { path.visible = true; lg.setDrawRange(0, 6); path.userData.n = 0; },
     /** 지나온 줄. k 는 0..1 로 위에서 아래까지 */
     trail(run, k) { const L = run.line; path.visible = k > 0 && L.length > 4; if (!path.visible) return; if (path.userData.n !== L.length) { path.userData.n = L.length; for (let i = 0; i < Math.min(LN, L.length / 2); i++) { const x = L[i * 2], z = L[i * 2 + 1], y = gridAt(M, x, z); lp.setXYZ(i * 2, x, y, -z); lp.setXYZ(i * 2 + 1, x, y, -z); } lp.needsUpdate = true; lg.setDrawRange(0, Math.max(0, (Math.min(LN, L.length / 2) - 1) * 6)); } uTo.value = k * L.length / 2; },
-    fell(t, time) { const i = M.trees.indexOf(t); tb.setX(i, time); tb.setY(i, t.dir); tb.needsUpdate = true; }, stand() { for (let i = 0; i < M.trees.length; i++) tb.setX(i, 0); tb.needsUpdate = true; },
+    fell(t, time) { const i = M.trees.indexOf(t), far = 7 + (i * 7 % 11), y = gridAt(M, t.x, t.z), low = gridAt(M, t.x + Math.sin(t.dir) * far, t.z + Math.cos(t.dir) * far); tb.setX(i, time); tb.setY(i, t.dir); td.setXY(i, far, low - y); tb.needsUpdate = td.needsUpdate = true; }, stand() { for (let i = 0; i < M.trees.length; i++) tb.setX(i, 0); tb.needsUpdate = true; },
   };
 }

@@ -15,13 +15,13 @@ void main(){
   float cell=position.y; vec2 mid=floor(uMid.xy/(cell*2.)+uFwd()*0.)*cell*2.; vec2 g=position.xz*vec2(1.,uMid.y<0.?-1.:1.); mid=floor((uEye.xz*vec2(1.,-1.)+uMid*cell*uHalf)/(cell*2.))*cell*2.;
   vec2 e=abs(g)/uHalf; float mo=smoothstep(.8,.96,max(e.x,e.y)); vec2 odd=fract(g*.5)*2.; vec2 p=mid+(g-odd*mo)*cell; // p: 규칙의 x, z
   float h=land(p); vec3 c=crack(p); vC=c; vCell=cell;
-  if(inPlay(p)>0.){ vec4 st=textureLod(tState,stateUv(p+warp(p)),0.); float s=textureLod(tS,playUv(p),0.).r*2.2; h+=s*(1.-smoothstep(.2,.45,st.r)); float lump=textureLod(tM,p/9.,0.).b; h+=st.g*1.5*(.55+.9*lump);
+  if(inPlay(p)>0.){ vec4 st=textureLod(tState,stateUv(p+warp(p)),0.); float s=textureLod(tS,playUv(p),0.).r*3.; h+=s*(1.-smoothstep(.2,.45,st.r)); float lump=textureLod(tM,p/9.,0.).b; h+=st.g*1.5*(.55+.9*lump);
     if(cell<3.){ float deep=c.x*mix(24.,.0,smoothstep(0.,1.,c.y)); h-=deep; }
     if(cell<.6){ vec2 near=abs(p-vec2(uFoot.x,-uFoot.z)); float k=smoothstep(23.,19.,max(near.x,near.y)); vec4 t=textureLod(tTrack,p/48.,0.); h+=(-.20*t.r+.13*t.g)*k; } }
   vP=vec3(p.x,h,-p.y); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);
 }`.replace("vec2 mid=floor(uMid.xy/(cell*2.)+uFwd()*0.)*cell*2.;", "vec2 mid;");
 const FRAG = /* glsl */`
-varying vec3 vP; varying vec3 vC; varying float vCell; uniform vec4 uBreak[3];
+varying vec3 vP; varying vec3 vC; varying float vCell; uniform vec4 uBreak[3]; uniform float uFootAir;
 ${HEIGHT}
 ${SHADE}
 vec3 h3(vec2 p){ vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); q+=dot(q,q.yxz+33.33); return fract((q.xxy+q.yzz)*q.zyx); }
@@ -33,14 +33,14 @@ void main(){
   vec2 slope; float hz=-.2, hollow=0.; if(play<1.){ float e=9.; ivec2 S=ivec2(351,588); vec2 s2=vec2(rd(tW,wu+vec2(e/8.,0.),S)-rd(tW,wu-vec2(e/8.,0.),S),rd(tW,wu+vec2(0.,e/8.),S)-rd(tW,wu-vec2(0.,e/8.),S))/(2.*e); slope=s2; hz=-1.; }
   if(play>0.){ slope=mix(slope,base.rg,play); hz=mix(hz,base.b,play); hollow=base.a*play; } float steep=length(slope);
   vec4 n1=texture2D(tM,p/7.3), n2=texture2D(tM,p.yx/31.), n3=texture2D(tM,p/173.); float far=smoothstep(260.,20.,dist);
-  vec4 st=vec4(0.); float slab=0., rim=0.; if(play>0.){ vec2 w=warp(p); st=texture2D(tState,stateUv(p+w)); vec2 su=playUv(p), t=1.25/vec2(1.25)/vec2(257.,2177.); slab=texture2D(tS,su).r*2.2; vec2 ds=vec2(texture2D(tS,su+vec2(t.x,0.)).r-texture2D(tS,su-vec2(t.x,0.)).r,texture2D(tS,su+vec2(0.,t.y)).r-texture2D(tS,su-vec2(0.,t.y)).r)*2.2/2.5; float on=1.-smoothstep(.25,.4,st.r); slope+=ds*on; vec2 q=vec2(2.5,0.); float bx=texture2D(tState,stateUv(p+w+q.xy)).r-texture2D(tState,stateUv(p+w-q.xy)).r, bz=texture2D(tState,stateUv(p+w+q.yx)).r-texture2D(tState,stateUv(p+w-q.yx)).r; rim=clamp(length(vec2(bx,bz))*slab*.75,0.,1.)*on; slope+=-vec2(bx,bz)*slab*.35; slab*=on; }
+  vec4 st=vec4(0.); float slab=0., rim=0.; if(play>0.){ vec2 w=warp(p); st=texture2D(tState,stateUv(p+w)); vec2 su=playUv(p), t=1.25/vec2(1.25)/vec2(257.,2177.); slab=texture2D(tS,su).r*3.; vec2 ds=vec2(texture2D(tS,su+vec2(t.x,0.)).r-texture2D(tS,su-vec2(t.x,0.)).r,texture2D(tS,su+vec2(0.,t.y)).r-texture2D(tS,su-vec2(0.,t.y)).r)*3./2.5; float on=1.-smoothstep(.25,.4,st.r); slope+=ds*on; vec2 q=vec2(2.5,0.); float bx=texture2D(tState,stateUv(p+w+q.xy)).r-texture2D(tState,stateUv(p+w-q.xy)).r, bz=texture2D(tState,stateUv(p+w+q.yx)).r-texture2D(tState,stateUv(p+w-q.yx)).r; rim=clamp(length(vec2(bx,bz))*slab*.75,0.,1.)*on; slope+=-vec2(bx,bz)*slab*.35; slab*=on; }
   float bed=smoothstep(.2,.55,st.r)*play, heap=st.g*play; float drift=n3.b;
   // 잔물결. 눈판 위는 바람에 다져져 매끈하고, 쓸린 바닥은 아래로 긁혀 있다
   float gust=smoothstep(.52,.80,n3.b*.62+n2.b*.38); vec2 mic=(n1.rg-.5)*mix(.045,.30,gust)*far+vec2(n2.b-.5,texture2D(tM,p.yx/31.+.37).b-.5)*.62*smoothstep(1800.,60.,dist)+vec2(n3.b-texture2D(tM,p/173.+vec2(.02,0.)).b,n3.b-texture2D(tM,p/173.+vec2(0.,.02)).b)*1.7; mic*=mix(1.,.28,smoothstep(.2,.7,slab)); vec4 s1=texture2D(tM,vec2(p.x/3.1,p.y/41.)); mic=mix(mic,vec2((s1.r-.5)*1.1,(s1.g-.5)*.2)*far,bed); vec4 l1=texture2D(tM,p/11.); mic+=(l1.rg-.5)*heap*3.2;
   vec4 tr=vec4(0.); vec2 near=abs(p-vec2(uFoot.x,-uFoot.z)); float nk=smoothstep(23.5,20.,max(near.x,near.y)); if(nk>0.){ vec2 u=p/48.; float e=1./1024.; tr=texture2D(tTrack,u); vec2 a=texture2D(tTrack,u+vec2(e,0.)).rg-texture2D(tTrack,u-vec2(e,0.)).rg, b=texture2D(tTrack,u+vec2(0.,e)).rg-texture2D(tTrack,u-vec2(0.,e)).rg; vec2 g=vec2(-a.x*.20+a.y*.13,-b.x*.20+b.y*.13)/(2.*48./1024.); slope+=clamp(g,-2.2,2.2)*nk*smoothstep(22.,6.,dist); mic*=1.-.6*tr.r*nk; }
   vec3 N=normalize(vec3(-(slope.x+mic.x),1.,(slope.y+mic.y))), B=normalize(vec3(-slope.x,1.,slope.y));
   // 볕: 산등성이의 그늘은 해가 내려갈수록 올라온다
-  float sun=smoothstep(-.012,.03,uElev-hz)*(play<1.&&play<=0.?1.:1.); float sh=sun; if(sh>0.&&dist<230.) sh*=shadeAt(vP+B*.12);
+  float sun=smoothstep(-.012,.03,uElev-hz)*(play<1.&&play<=0.?1.:1.); float sh=sun; if(sh>0.&&dist<230.) sh*=shadeAt(vP+B*.03,.00012);
   float nl=dot(N,uSun), wrap=max((nl+.03)/1.03,0.); vec3 H=normalize(uSun+V); float ndh=max(dot(N,H),0.), fr=pow(1.-max(dot(B,V),0.),4.);
   float rock=smoothstep(1.12,1.42,steep+(n2.b-.5)*.75+(n1.b-.5)*.25+(n3.b-.5)*.5)*(1.-bed);
   vec3 alb=mix(vec3(.93,.94,.95),vec3(.80,.88,.945),bed*.75); alb*=.93+.1*drift; alb=mix(alb,vec3(.97),heap*.3);
@@ -48,9 +48,10 @@ void main(){
   vec3 lit=uSunCol*wrap*sh; vec3 col=alb*(amb+lit); col+=uSunCol*sh*(pow(ndh,14.)*.10+pow(ndh,70.)*(.10+.5*bed))*(.35+fr); float back=pow(max(dot(-V,normalize(vec3(uSun.x,0.,uSun.z))),0.),3.); col+=uSunCol*vec3(1.,.80,.58)*sh*fr*back*.95; // 역광에 타는 눈의 가장자리
   col+=uSunCol*vec3(1.,.55,.38)*sh*smoothstep(.35,.0,abs(nl+.02))*.07; // 볕의 가장자리에 도는 붉은 빛
   // 눈의 반짝임: 알갱이마다 다른 쪽을 본다
-  if(dist<120.){ float cs=.021*exp2(floor(log2(max(dist,1.5)/1.5))); vec2 id=floor(p/cs); vec3 r=h3(id); vec3 q=normalize(N+(r-.5)*1.5); float g=pow(max(dot(q,H),0.),900.)*step(.8,r.z+.0); vec2 c=fract(p/cs)-.5; g*=smoothstep(.5,.1,length(c)); col+=mix(uSunCol,vec3(1.8),.35)*g*46.*sh*(1.-bed*.7)*smoothstep(120.,50.,dist); float tw=step(.9985,h3(id+floor(uTime*3.)*.0).x); col+=uSunCol*tw*.8*smoothstep(26.,4.,dist)*smoothstep(.5,.1,length(c)); }
+  if(dist<120.){ float cs=.0042*exp2(floor(log2(max(dist,1.5)/1.5))); vec2 id=floor(p/cs); vec3 r=h3(id); vec3 q=normalize(N+(r-.5)*1.5); float g=pow(max(dot(q,H),0.),900.)*step(.93,r.z); vec2 c=fract(p/cs)-.5; g*=smoothstep(.5,.15,length(c)); col+=mix(uSunCol,vec3(1.8),.35)*g*46.*sh*(1.-bed*.7)*smoothstep(120.,50.,dist); }
   // 자국의 바닥은 푸르고, 옆에 밀린 눈은 밝다
   col*=mix(vec3(1.),vec3(.70,.80,.93),clamp(tr.r*nk,0.,1.)*.75); col+=tr.g*nk*.05*uSunCol*sh;
+  { vec2 fd=p-vec2(uFoot.x,-uFoot.z); float hgap=max(uFootAir,0.); col*=1.-.42*exp(-dot(fd,fd)/(.10+hgap*.5))*exp(-hgap*1.6); } // 발밑의 그늘
   col=mix(col,vec3(.105,.115,.14)*(.55+n1.b*.6+n2.b*.5)*(amb*2.4+uSunCol*max(dot(N,uSun),0.)*sh*1.1),rock*.93);
   // 눈판이 유리처럼 갈라진다
   if(slab>.04&&dist<260.){ float k=0.,pw=0.; for(int i=0;i<3;i++){ vec4 b=uBreak[i]; if(b.z>0.){ float d=length(p-b.xy)+(n2.b-.5)*7.; float a=smoothstep(b.z,b.z-3.,d); if(a>k){ k=a; pw=b.w; } } } if(k>0.){ float w=max(.022+.075*pw,dist*.0011), e=seam((p+(n1.b-.5)*1.5+(n2.b-.5)*3.)/6.4)*6.4, e2=seam((p+(n1.b-.5)*1.3)/2.3+7.)*2.3; float a=smoothstep(w,w*.3,e), c2=smoothstep(w*.55,w*.1,e2)*step(.45,n2.b)*pw; col=mix(col,vec3(.02,.10,.20)*(amb+.25),max(a,c2*.7)*k*.95*(1.-smoothstep(.05,.3,rim))); col+=uSunCol*sh*smoothstep(w*2.8,w*1.2,e)*(1.-a)*k*.35; } }
@@ -88,7 +89,7 @@ export function makeSnow(r, low) {
       // 지평선은 성긴 칸에서 재고 사이를 잇는다
       const cs = 3, cw = Math.ceil(nx / cs) + 1, ch = Math.ceil(nz / cs) + 1, Z = new Float32Array(cw * ch); for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) { const x = x0 + i * cs * step, z = z0 + j * cs * step, h = at(i * cs, j * cs) + .3; let t = -.5; for (const d of D) { const X = x + sx * d, Y = z + sz * d, gi = Math.round((X - x0) / step), gj = Math.round((Y - z0) / step), y = gi >= 0 && gi < nx && gj >= 0 && gj < nz ? H[gj * nx + gi] : wide(X, Y); t = Math.max(t, (y - h) / d); } Z[j * cw + i] = t; }
       for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = (j * nx + i) * 4, u = i / cs, v = j / cs, a = Math.floor(u), b = Math.floor(v), fu = u - a, fv = v - b, c = b * cw + a; N[k] = half((at(i + 1, j) - at(i - 1, j)) / (2 * step)); N[k + 1] = half((at(i, j + 1) - at(i, j - 1)) / (2 * step)); N[k + 2] = half((Z[c] * (1 - fu) + Z[c + 1] * fu) * (1 - fv) + (Z[c + cw] * (1 - fu) + Z[c + cw + 1] * fu) * fv); N[k + 3] = half((at(i + 7, j) + at(i - 7, j) + at(i, j + 7) + at(i, j - 7)) / 4 - at(i, j)); }
-      for (const b of m.slabs) for (let j = Math.floor((b.z - b.len * .15 - z0) / step); j < (b.z + b.len * 1.2 - z0) / step; j++) for (let i = Math.max(0, Math.floor((b.x - b.w * .6 - x0) / step)); i < Math.min(nx, (b.x + b.w * .6 - x0) / step); i++) T[j * nx + i] = Math.max(T[j * nx + i], slabThick(b, x0 + i * step, z0 + j * step) / 2.2 * 255);
+      for (const b of m.slabs) for (let j = Math.floor((b.z - b.len * .15 - z0) / step); j < (b.z + b.len * 1.2 - z0) / step; j++) for (let i = Math.max(0, Math.floor((b.x - b.w * .6 - x0) / step)); i < Math.min(nx, (b.x + b.w * .6 - x0) / step); i++) T[j * nx + i] = Math.max(T[j * nx + i], slabThick(b, x0 + i * step, z0 + j * step) / 3 * 255);
       const tn = new THREE.DataTexture(N, nx, nz, THREE.RGBAFormat, THREE.HalfFloatType), ts = new THREE.DataTexture(T, nx, nz, THREE.RedFormat); ts.unpackAlignment = 1; for (const t of [tn, ts]) { t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; } U.tN.value = tn; U.tS.value = ts;
       bytes = new Uint8Array(STATE.nx * STATE.nz * 4); state = new THREE.DataTexture(bytes, STATE.nx, STATE.nz); state.minFilter = state.magFilter = THREE.LinearFilter; state.needsUpdate = true; U.tState.value = state;
       const rowsN = Math.max(2, m.gaps.length * 2); gapData = new Float32Array(256 * rowsN * 4); gapTex = new THREE.DataTexture(gapData, 256, rowsN, THREE.RGBAFormat, THREE.FloatType); gapTex.minFilter = gapTex.magFilter = THREE.NearestFilter; U.tGap.value = gapTex; U.uGaps.value = m.gaps.length; m.gaps.forEach((g, i) => { const k = (i * 2 + 1) * 1024; gapData[k] = g.z; gapData[k + 1] = g.w; gapData[k + 2] = g.x; gapData[k + 3] = g.half; for (let j = 0; j < 256; j++) { const x = g.x + (j / 255 * 2 - 1) * g.half, o = (i * 512 + j) * 4; gapData[o] = gapZ(g, x); gapData[o + 1] = gapW(g, x) / 2; } }); this.gaps();
